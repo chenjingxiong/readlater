@@ -1,6 +1,6 @@
 {
   "name": "readlater-server",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "ReadLater 后端服务 - 文章收集与Markdown存储",
   "main": "dist/index.js",
   "scripts": {

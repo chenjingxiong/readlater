@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ReadLater - 稍后阅读",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "右键保存任意网页文章到你的个人知识库，支持知乎、今日头条等收藏自动同步",
   "icons": {
     "16": "icons/icon16.png",
