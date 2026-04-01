@@ -1,0 +1,32 @@
+version: '3.8'
+
+services:
+  readlater:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: readlater
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      - PORT=3000
+      - API_KEY=${API_KEY:-readlater-secret-key-change-me}
+      - ARTICLES_DIR=/data/articles
+      - DB_PATH=/data/readlater.db
+      - CORS_ORIGIN=${CORS_ORIGIN:-*}
+    volumes:
+      # 持久化数据（文章 Markdown + SQLite 数据库）
+      - readlater_data:/data
+      # 可选：挂载本地目录方便直接访问文章文件
+      # - ./data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/sources"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  readlater_data:
+    driver: local

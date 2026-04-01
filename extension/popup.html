@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ReadLater</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { width: 320px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #fff; }
+
+    .header { background: linear-gradient(135deg, #1a1a2e, #16213e); color: white; padding: 16px 20px; }
+    .header h1 { font-size: 1.2rem; font-weight: 700; }
+    .header p { font-size: 0.78rem; color: #a8d8ea; margin-top: 2px; }
+
+    .status-bar { background: #f0f9f0; border-bottom: 1px solid #e0e0e0; padding: 8px 16px; display: flex; align-items: center; gap: 8px; font-size: 0.8rem; color: #555; }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #ccc; }
+    .status-dot.online { background: #4caf50; }
+    .status-dot.offline { background: #f44336; }
+
+    .main { padding: 16px; }
+    .btn { width: 100%; padding: 12px; border: none; border-radius: 10px; font-size: 0.95rem; cursor: pointer; font-weight: 600; transition: all 0.15s; margin-bottom: 10px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+    .btn-primary { background: #e94560; color: white; }
+    .btn-primary:hover { background: #c73652; }
+    .btn-secondary { background: #f0f4ff; color: #4a6fa5; }
+    .btn-secondary:hover { background: #e0e8ff; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .divider { height: 1px; background: #f0f0f0; margin: 12px 0; }
+
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .stat-item { background: #f8f9fa; border-radius: 10px; padding: 10px; text-align: center; }
+    .stat-num { font-size: 1.4rem; font-weight: 700; color: #1a1a2e; }
+    .stat-label { font-size: 0.72rem; color: #999; margin-top: 2px; }
+
+    .settings-section { background: #f8f9fa; border-radius: 10px; padding: 14px; }
+    .settings-section h3 { font-size: 0.8rem; color: #999; text-transform: uppercase; margin-bottom: 10px; letter-spacing: 0.5px; }
+    .form-group { margin-bottom: 10px; }
+    .form-group label { display: block; font-size: 0.8rem; color: #666; margin-bottom: 4px; }
+    .form-group input { width: 100%; padding: 8px 10px; border: 1px solid #e0e0e0; border-radius: 8px; font-size: 0.85rem; outline: none; }
+    .form-group input:focus { border-color: #4a6fa5; }
+    .save-btn { background: #4a6fa5; color: white; padding: 8px 20px; border: none; border-radius: 8px; cursor: pointer; font-size: 0.85rem; font-weight: 600; }
+
+    .footer { padding: 10px 16px; border-top: 1px solid #f0f0f0; display: flex; justify-content: space-between; align-items: center; }
+    .footer a { font-size: 0.78rem; color: #4a6fa5; text-decoration: none; }
+
+    .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #333; color: white; padding: 8px 20px; border-radius: 20px; font-size: 0.85rem; display: none; z-index: 999; }
+    .toast.show { display: block; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>📚 ReadLater</h1>
+    <p>保存文章到你的个人知识库</p>
+  </div>
+
+  <div class="status-bar">
+    <div class="status-dot" id="statusDot"></div>
+    <span id="statusText">检查服务器连接...</span>
+  </div>
+
+  <div class="main">
+    <div class="stats">
+      <div class="stat-item">
+        <div class="stat-num" id="totalCount">-</div>
+        <div class="stat-label">已保存文章</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num" id="sourceCount">-</div>
+        <div class="stat-label">来源分类</div>
+      </div>
+    </div>
+
+    <button class="btn btn-primary" id="saveBtn">
+      📥 保存当前页面文章
+    </button>
+
+    <button class="btn btn-secondary" id="openLibBtn">
+      📚 打开我的文章库
+    </button>
+
+    <div class="divider"></div>
+
+    <div class="settings-section">
+      <h3>⚙️ 服务器设置</h3>
+      <div class="form-group">
+        <label>服务器地址</label>
+        <input type="text" id="serverUrl" placeholder="http://localhost:3000">
+      </div>
+      <div class="form-group">
+        <label>API Key</label>
+        <input type="password" id="apiKey" placeholder="readlater-secret-key">
+      </div>
+      <button class="save-btn" id="saveSettings">保存设置</button>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span style="font-size:0.78rem;color:#aaa">v1.0.0</span>
+    <a href="#" id="syncNowBtn">立即同步收藏</a>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
