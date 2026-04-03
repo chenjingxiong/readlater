@@ -1,0 +1,38 @@
+name: Release Assets
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  extension-package:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Package browser extension
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          mkdir -p dist
+          cp -R extension "dist/readlater-extension-${TAG_NAME}"
+          cd dist
+          zip -r "readlater-extension-${TAG_NAME}.zip" "readlater-extension-${TAG_NAME}"
+
+      - name: Create or update GitHub Release asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          ASSET="dist/readlater-extension-${TAG_NAME}.zip"
+          if gh release view "${TAG_NAME}" >/dev/null 2>&1; then
+            gh release upload "${TAG_NAME}" "${ASSET}" --clobber
+          else
+            gh release create "${TAG_NAME}" "${ASSET}" --title "${TAG_NAME}" --generate-notes
+          fi

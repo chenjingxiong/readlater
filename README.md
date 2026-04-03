@@ -4,6 +4,8 @@
 
 [![Release](https://img.shields.io/github/v/release/chenjingxiong/readlater)](https://github.com/chenjingxiong/readlater/releases)
 [![Docker Image](https://github.com/chenjingxiong/readlater/actions/workflows/docker-image.yml/badge.svg)](https://github.com/chenjingxiong/readlater/actions/workflows/docker-image.yml)
+[![CI](https://github.com/chenjingxiong/readlater/actions/workflows/ci.yml/badge.svg)](https://github.com/chenjingxiong/readlater/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/chenjingxiong/readlater)](./LICENSE)
 [![Node](https://img.shields.io/badge/Node-20+-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
 
@@ -34,8 +36,9 @@ ReadLater 是一个「浏览器插件 + 后端服务 + Markdown 文件存储」�
 - 🔍 **全文搜索**：元数据与内容建立索引，支持快速检索
 - 🔄 **收藏同步**：支持知乎、今日头条收藏页自动增量同步
 - 🌐 **内置阅读界面**：服务端直接渲染 Markdown，开箱即用
-- 🐳 **Docker 部署**：支持本地构建与容器化运行
-- 🚀 **自动构建镜像**：推送到 `main` 或发布版本时自动构建 Docker 镜像
+- 🧩 **插件版本发布**：每个 GitHub Release 自动附带浏览器插件压缩包
+- 🐳 **Docker 部署**：支持直接拉取 GHCR 镜像运行
+- 🚀 **自动发布**：推送到 `main` 或发布版本时自动构建镜像并执行检查
 
 ## 架构概览
 
@@ -59,16 +62,17 @@ Node.js + Fastify Server
 
 ## 快速开始
 
-### 方式一：Docker Compose（推荐）
+### 方式一：Docker Compose（推荐，默认使用已发布镜像）
 
 ```bash
 # 1. 复制配置文件
 cp .env.example .env
 
 # 2. 修改 API_KEY（强烈建议）
-# API_KEY=your-own-secret-key
+# 可选：IMAGE_TAG=v0.1.0 固定到某个发布版本
 
-# 3. 启动服务
+# 3. 拉取镜像并启动
+docker compose pull
 docker compose up -d
 
 # 4. 查看日志
@@ -80,6 +84,7 @@ docker compose logs -f readlater
 默认情况下：
 - Markdown 文章和 SQLite 数据库存放在 Docker Volume `readlater_data`
 - 容器内部数据目录为 `/data`
+- `docker-compose.yml` 默认使用 `ghcr.io/chenjingxiong/readlater:${IMAGE_TAG:-latest}`
 
 如果你想把数据直接映射到本地目录，可以把 `docker-compose.yml` 里的挂载改成：
 
@@ -88,12 +93,9 @@ volumes:
   - ./data:/data
 ```
 
-### 方式二：使用已发布镜像
-
-当 GitHub Actions 完成构建后，可以直接拉取镜像：
+### 方式二：直接运行镜像
 
 ```bash
-docker pull ghcr.io/chenjingxiong/readlater:latest
 docker run -d \
   --name readlater \
   -p 3000:3000 \
@@ -116,13 +118,26 @@ npm run dev
 
 ## 浏览器插件安装
 
+### 方式 A：从 Release 下载
+
+1. 打开 [Releases 页面](https://github.com/chenjingxiong/readlater/releases)
+2. 下载当前版本附带的 `readlater-extension-vX.Y.Z.zip`
+3. 解压缩到本地任意目录
+4. 打开 `chrome://extensions/`
+5. 开启**开发者模式**
+6. 点击**加载已解压的扩展程序**
+7. 选择解压后的插件目录
+
+### 方式 B：直接加载仓库源码
+
 1. 打开 `chrome://extensions/`
 2. 开启**开发者模式**
 3. 点击**加载已解压的扩展程序**
 4. 选择仓库里的 `extension/` 目录
-5. 打开插件弹窗，填写：
-   - 服务器地址：`http://localhost:3000`
-   - API Key：与你 `.env` 中一致的 `API_KEY`
+
+安装后打开插件弹窗，填写：
+- 服务器地址：`http://localhost:3000`
+- API Key：与你 `.env` 中一致的 `API_KEY`
 
 ## 使用方式
 
@@ -179,9 +194,12 @@ curl -X POST http://localhost:3000/api/articles \
 ReadLater/
 ├── .github/
 │   └── workflows/
-│       └── docker-image.yml   # 自动构建并发布 Docker 镜像
-├── docker-compose.yml         # 本地 Docker Compose 部署
+│       ├── ci.yml             # Node 构建检查
+│       ├── docker-image.yml   # 自动构建并发布 Docker 镜像
+│       └── release.yml        # 自动上传浏览器插件到 GitHub Release
+├── docker-compose.yml         # 默认使用 GHCR 镜像的 Compose 部署
 ├── .env.example               # 环境变量模板
+├── LICENSE                    # MIT 许可证
 ├── extension/                 # Chrome / Edge 扩展
 ├── server/                    # Node.js + TypeScript 后端
 │   ├── Dockerfile
@@ -203,8 +221,11 @@ ReadLater/
 
 ## 发布流程
 
-- 推送到 `main`：自动构建并发布 `latest` 镜像
-- 推送 `v*` 标签：自动发布版本号镜像（例如 `v0.1.0`）
+- 推送到 `main`：执行 Node 构建检查，并发布 `latest` Docker 镜像
+- 推送 `v*` 标签：
+  - 自动发布版本号镜像（例如 `v0.1.0`）
+  - 自动把浏览器插件打包为 `readlater-extension-vX.Y.Z.zip`
+  - 自动上传到对应的 GitHub Release
 - 所有镜像默认发布到 GitHub Container Registry：
 
 ```text
@@ -218,10 +239,11 @@ ghcr.io/chenjingxiong/readlater
 - [x] 今日头条收藏自动同步
 - [x] Docker 部署
 - [x] 自动构建 Docker 镜像
+- [x] Release 附带浏览器插件安装包
 - [ ] 标签管理
 - [ ] 稍后读队列排序
 - [ ] 导入浏览器书签 / Pocket / Instapaper
 
 ## License
 
-暂未添加 License。如需开源分发，建议补充 MIT License。
+本项目基于 [MIT License](./LICENSE) 开源。

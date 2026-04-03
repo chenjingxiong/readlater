@@ -32,3 +32,7 @@ Thumbs.db
 
 # Docker 数据卷
 readlater_data/
+
+# 本地构建的发布资产（CI 中生成，无需提交）
+release-assets/
+dist/

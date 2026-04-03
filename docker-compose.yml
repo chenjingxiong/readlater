@@ -2,9 +2,7 @@ version: '3.8'
 
 services:
   readlater:
-    build:
-      context: ./server
-      dockerfile: Dockerfile
+    image: ghcr.io/chenjingxiong/readlater:${IMAGE_TAG:-latest}
     container_name: readlater
     restart: unless-stopped
     ports:
