@@ -33,13 +33,21 @@ export async function initDb(): Promise<void> {
       filepath TEXT NOT NULL,
       saved_at TEXT NOT NULL,
       content_hash TEXT DEFAULT '',
-      word_count INTEGER DEFAULT 0
+      word_count INTEGER DEFAULT 0,
+      priority INTEGER DEFAULT 0,
+      read_status INTEGER DEFAULT 0
     );
 
     CREATE INDEX IF NOT EXISTS idx_articles_source ON articles(source);
     CREATE INDEX IF NOT EXISTS idx_articles_saved_at ON articles(saved_at);
     CREATE INDEX IF NOT EXISTS idx_articles_url ON articles(url);
+    CREATE INDEX IF NOT EXISTS idx_articles_priority ON articles(priority);
+    CREATE INDEX IF NOT EXISTS idx_articles_read_status ON articles(read_status);
   `);
+
+  // 迁移：给旧数据库增加 priority 和 read_status 列（如果不存在）
+  try { db.run(`ALTER TABLE articles ADD COLUMN priority INTEGER DEFAULT 0`); } catch (_) {}
+  try { db.run(`ALTER TABLE articles ADD COLUMN read_status INTEGER DEFAULT 0`); } catch (_) {}
 
   // 持久化写回磁盘的辅助函数
   persistDb();

@@ -7,6 +7,7 @@ import { initDb } from './services/db';
 import { articlesRoutes } from './routes/articles';
 import { syncRoutes } from './routes/sync';
 import { webRoutes } from './routes/web';
+import { importRoutes } from './routes/import';
 
 const app = Fastify({ 
   logger: true,
@@ -36,6 +37,7 @@ async function start() {
   // API 路由
   await app.register(articlesRoutes, { prefix: '/api' });
   await app.register(syncRoutes, { prefix: '/api' });
+  await app.register(importRoutes, { prefix: '/api' });
 
   // Web 展示路由（文章渲染页面）
   await app.register(webRoutes, { prefix: '/' });

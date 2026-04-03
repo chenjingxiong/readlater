@@ -36,6 +36,9 @@ ReadLater 是一个「浏览器插件 + 后端服务 + Markdown 文件存储」�
 - 🔍 **全文搜索**：元数据与内容建立索引，支持快速检索
 - 🔄 **收藏同步**：支持知乎、今日头条收藏页自动增量同步
 - 🌐 **内置阅读界面**：服务端直接渲染 Markdown，开箱即用
+- 🏷️ **标签管理**：给文章打标签，按标签筛选浏览，详情页可直接编辑
+- 📌 **队列排序**：支持置顶/重要优先级、未读/已读状态，一键标记
+- 📦 **批量导入**：支持浏览器书签 HTML、Pocket CSV、Instapaper CSV
 - 🧩 **插件版本发布**：每个 GitHub Release 自动附带浏览器插件压缩包
 - 🐳 **Docker 部署**：支持直接拉取 GHCR 镜像运行
 - 🚀 **自动发布**：推送到 `main` 或发布版本时自动构建镜像并执行检查
@@ -157,12 +160,17 @@ npm run dev
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | POST | `/api/articles` | 保存文章（需 API Key） |
-| GET | `/api/articles` | 列表 / 搜索 / 分页 |
+| GET | `/api/articles` | 列表 / 搜索 / 标签筛选 / 排序 / 已读过滤 |
 | GET | `/api/articles/:id` | 获取文章详情 |
+| PATCH | `/api/articles/:id` | 更新标签/优先级/已读状态（需 API Key） |
 | DELETE | `/api/articles/:id` | 删除文章（需 API Key） |
 | GET | `/api/sources` | 来源统计 |
+| GET | `/api/tags` | 所有标签及使用次数 |
 | POST | `/api/sync/check` | 批量检查 URL 是否已存在 |
 | GET | `/api/sync/exists?url=` | 检查单个 URL 是否已同步 |
+| POST | `/api/import/bookmarks` | 导入浏览器书签 HTML（需 API Key） |
+| POST | `/api/import/pocket` | 导入 Pocket CSV（需 API Key） |
+| POST | `/api/import/instapaper` | 导入 Instapaper CSV（需 API Key） |
 
 ### 保存文章示例
 
@@ -240,9 +248,9 @@ ghcr.io/chenjingxiong/readlater
 - [x] Docker 部署
 - [x] 自动构建 Docker 镜像
 - [x] Release 附带浏览器插件安装包
-- [ ] 标签管理
-- [ ] 稍后读队列排序
-- [ ] 导入浏览器书签 / Pocket / Instapaper
+- [x] 标签管理（文章贴标签、按标签筛选）
+- [x] 稍后读队列排序（未读/已读状态、置顶/重要优先级）
+- [x] 导入浏览器书签 / Pocket / Instapaper
 
 ## License
 

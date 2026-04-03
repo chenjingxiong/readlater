@@ -16,6 +16,7 @@ export interface ArticleSaveOptions {
   cover?: string;
   tags?: string[];
   word_count?: number;
+  priority?: number;
 }
 
 export interface ArticleMeta {
@@ -29,12 +30,14 @@ export interface ArticleMeta {
   filepath: string;
   saved_at: string;
   word_count: number;
+  priority: number;
+  read_status: number;
 }
 
 export function saveArticle(opts: ArticleSaveOptions): ArticleMeta {
   const {
     title, url, content_md, source = '手动收藏',
-    author = '', cover = '', tags = [], word_count = 0,
+    author = '', cover = '', tags = [], word_count = 0, priority = 0,
   } = opts;
 
   const hash = crypto.createHash('md5').update(content_md).digest('hex');
@@ -65,11 +68,11 @@ export function saveArticle(opts: ArticleSaveOptions): ArticleMeta {
   writeArticleFile(filepath, title, url, source, author, cover, tags, content_md);
 
   const saved_at = new Date().toISOString();
-  dbRun(`INSERT INTO articles (id, title, url, source, author, cover, tags, filepath, saved_at, content_hash, word_count)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [id, title, url, source, author, cover, JSON.stringify(tags), filepath, saved_at, hash, word_count]);
+  dbRun(`INSERT INTO articles (id, title, url, source, author, cover, tags, filepath, saved_at, content_hash, word_count, priority, read_status)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [id, title, url, source, author, cover, JSON.stringify(tags), filepath, saved_at, hash, word_count, priority, 0]);
 
-  return { id, title, url, source, author, cover, tags, filepath, saved_at, word_count };
+  return { id, title, url, source, author, cover, tags, filepath, saved_at, word_count, priority, read_status: 0 };
 }
 
 function writeArticleFile(filepath: string, title: string, url: string, source: string,
@@ -98,27 +101,42 @@ export function getArticleById(id: string): ArticleMeta | null {
   return { ...row, tags: JSON.parse(row.tags || '[]') };
 }
 
-export function listArticles(opts: { source?: string; page?: number; pageSize?: number; q?: string }): { articles: ArticleMeta[]; total: number } {
-  const { source, page = 1, pageSize = 20, q } = opts;
+export function listArticles(opts: { source?: string; page?: number; pageSize?: number; q?: string; tag?: string; sort?: string; read_status?: number }): { articles: ArticleMeta[]; total: number } {
+  const { source, page = 1, pageSize = 20, q, tag, sort, read_status } = opts;
   const offset = (page - 1) * pageSize;
 
-  let articles: any[];
-  let total: number;
+  // ORDER BY: priority 置顶优先，然后按时间或指定排序
+  const orderBy = sort === 'oldest' ? 'priority DESC, saved_at ASC'
+    : sort === 'priority' ? 'priority DESC, saved_at DESC'
+    : 'priority DESC, saved_at DESC';
+
+  const conditions: string[] = [];
+  const params: any[] = [];
 
   if (q) {
-    const searchStr = `%${q}%`;
-    articles = dbQuery('SELECT * FROM articles WHERE title LIKE ? OR author LIKE ? ORDER BY saved_at DESC LIMIT ? OFFSET ?',
-      [searchStr, searchStr, pageSize, offset]);
-    total = (dbGet<any>('SELECT COUNT(*) as c FROM articles WHERE title LIKE ? OR author LIKE ?', [searchStr, searchStr]))?.c || 0;
-  } else if (source) {
-    articles = dbQuery('SELECT * FROM articles WHERE source = ? ORDER BY saved_at DESC LIMIT ? OFFSET ?', [source, pageSize, offset]);
-    total = (dbGet<any>('SELECT COUNT(*) as c FROM articles WHERE source = ?', [source]))?.c || 0;
-  } else {
-    articles = dbQuery('SELECT * FROM articles ORDER BY saved_at DESC LIMIT ? OFFSET ?', [pageSize, offset]);
-    total = (dbGet<any>('SELECT COUNT(*) as c FROM articles', []))?.c || 0;
+    conditions.push('(title LIKE ? OR author LIKE ?)');
+    params.push(`%${q}%`, `%${q}%`);
+  }
+  if (source) {
+    conditions.push('source = ?');
+    params.push(source);
+  }
+  if (tag) {
+    conditions.push("tags LIKE ?");
+    params.push(`%${tag}%`);
+  }
+  if (read_status !== undefined && read_status !== null) {
+    conditions.push('read_status = ?');
+    params.push(read_status);
   }
 
-  return { articles: articles.map(r => ({ ...r, tags: JSON.parse(r.tags || '[]') })), total };
+  const where = conditions.length ? 'WHERE ' + conditions.join(' AND ') : '';
+
+  const articles = dbQuery<any>(`SELECT * FROM articles ${where} ORDER BY ${orderBy} LIMIT ? OFFSET ?`, [...params, pageSize, offset]);
+  const countRow = dbGet<any>(`SELECT COUNT(*) as c FROM articles ${where}`, params);
+  const total = countRow?.c || 0;
+
+  return { articles: articles.map(r => ({ ...r, tags: JSON.parse(r.tags || '[]'), priority: r.priority || 0, read_status: r.read_status || 0 })), total };
 }
 
 export function deleteArticle(id: string): boolean {
@@ -142,4 +160,47 @@ export function getSources(): { source: string; count: number }[] {
 export function urlExists(url: string): string | null {
   const row = dbGet<any>('SELECT id FROM articles WHERE url = ?', [url]);
   return row?.id || null;
+}
+
+/** 获取所有标签及使用次数 */
+export function getAllTags(): { tag: string; count: number }[] {
+  const rows = dbQuery<any>('SELECT tags FROM articles WHERE tags != \'[]\'');
+  const map: Record<string, number> = {};
+  for (const r of rows) {
+    const tags: string[] = JSON.parse(r.tags || '[]');
+    for (const t of tags) {
+      if (t) map[t] = (map[t] || 0) + 1;
+    }
+  }
+  return Object.entries(map).map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count);
+}
+
+/** 更新文章标签 */
+export function updateArticleTags(id: string, tags: string[]): boolean {
+  const article = getArticleById(id);
+  if (!article) return false;
+  dbRun('UPDATE articles SET tags = ? WHERE id = ?', [JSON.stringify(tags), id]);
+  // 同步更新 Markdown 文件的 frontmatter（简单替换 tags 行）
+  if (article.filepath && fs.existsSync(article.filepath)) {
+    const content = fs.readFileSync(article.filepath, 'utf-8');
+    const updated = content.replace(/^tags:.*$/m, `tags: ${JSON.stringify(tags)}`);
+    fs.writeFileSync(article.filepath, updated, 'utf-8');
+  }
+  return true;
+}
+
+/** 更新文章优先级（0=普通, 1=重要, 2=置顶）*/
+export function updateArticlePriority(id: string, priority: number): boolean {
+  const article = getArticleById(id);
+  if (!article) return false;
+  dbRun('UPDATE articles SET priority = ? WHERE id = ?', [priority, id]);
+  return true;
+}
+
+/** 更新文章已读状态（0=未读, 1=已读）*/
+export function updateArticleReadStatus(id: string, read_status: number): boolean {
+  const article = getArticleById(id);
+  if (!article) return false;
+  dbRun('UPDATE articles SET read_status = ? WHERE id = ?', [read_status, id]);
+  return true;
 }

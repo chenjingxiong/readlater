@@ -1,6 +1,6 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { requireApiKey } from '../middleware/auth';
-import { saveArticle, listArticles, getArticleById, deleteArticle, getArticleContent, getSources } from '../services/storage';
+import { saveArticle, listArticles, getArticleById, deleteArticle, getArticleContent, getSources, getAllTags, updateArticleTags, updateArticlePriority, updateArticleReadStatus } from '../services/storage';
 import { extractArticle, htmlToMarkdown } from '../services/extractor';
 
 export async function articlesRoutes(app: FastifyInstance) {
@@ -62,6 +62,9 @@ export async function articlesRoutes(app: FastifyInstance) {
       page: parseInt(query.page || '1'),
       pageSize: parseInt(query.page_size || '20'),
       q: query.q,
+      tag: query.tag,
+      sort: query.sort,
+      read_status: query.read_status !== undefined ? parseInt(query.read_status) : undefined,
     });
     return reply.send(result);
   });
@@ -83,8 +86,34 @@ export async function articlesRoutes(app: FastifyInstance) {
     return reply.send({ success: true });
   });
 
+  // PATCH 文章（更新标签/优先级/已读状态）
+  app.patch('/articles/:id', { preHandler: requireApiKey }, async (req: FastifyRequest, reply: FastifyReply) => {
+    const { id } = req.params as any;
+    const body = req.body as any;
+
+    if (!getArticleById(id)) return reply.code(404).send({ error: '文章不存在' });
+
+    if (body.tags !== undefined) {
+      updateArticleTags(id, Array.isArray(body.tags) ? body.tags : []);
+    }
+    if (body.priority !== undefined) {
+      updateArticlePriority(id, parseInt(body.priority));
+    }
+    if (body.read_status !== undefined) {
+      updateArticleReadStatus(id, parseInt(body.read_status));
+    }
+
+    return reply.send({ success: true, article: getArticleById(id) });
+  });
+
   // 获取来源分类列表
   app.get('/sources', async (_req: FastifyRequest, reply: FastifyReply) => {
     return reply.send(getSources());
   });
+
+  // 获取所有标签及使用次数
+  app.get('/tags', async (_req: FastifyRequest, reply: FastifyReply) => {
+    return reply.send(getAllTags());
+  });
 }
+
